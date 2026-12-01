@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 178">
+  <g font-family="Verdana, sans-serif" font-size="14" fill="#222">
+    <text x="120" y="22" text-anchor="middle" font-weight="bold">Model A</text>
+    <g fill="none" stroke-width="2">
+      <path d="M32 91 L78 67 M162 67 L207 91" stroke="#18569b"/>
+      <path d="M32 91 L78 115 M162 115 L207 91" stroke="#9b461b"/>
+      <rect x="78" y="52" width="84" height="30" stroke="#18569b"/>
+      <rect x="78" y="100" width="84" height="30" stroke="#9b461b"/>
+      <circle cx="20" cy="91" r="12" stroke="#222"/>
+      <circle cx="219" cy="91" r="12" stroke="#222"/>
+    </g>
+    <g text-anchor="middle">
+      <text x="53" y="66">+1</text><text x="187" y="66">+1</text>
+      <text x="53" y="125">−1</text><text x="187" y="125">−1</text>
+      <text x="120" y="72">ReLU 1</text><text x="120" y="120">ReLU 2</text>
+      <text x="20" y="96">x</text><text x="219" y="96">x</text>
+      <text x="120" y="162">Linear output: x</text>
+    </g>
+  </g>
+</svg>

@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 172">
+  <g font-family="Verdana, sans-serif" font-size="14" fill="#222">
+    <defs>
+      <marker id="arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto">
+        <path d="M0 0 L8 4 L0 8 Z" fill="#222"/>
+      </marker>
+    </defs>
+    <g fill="none" stroke="#222">
+      <rect x="12" y="59" width="128" height="54"/>
+      <rect x="179" y="10" width="169" height="38"/>
+      <rect x="179" y="67" width="169" height="38"/>
+      <rect x="179" y="124" width="169" height="38" stroke="#18569b" stroke-width="2"/>
+      <path d="M140 78 L178 29" marker-end="url(#arrow)"/>
+      <path d="M140 86 H178" marker-end="url(#arrow)"/>
+      <path d="M140 94 L178 143" marker-end="url(#arrow)"/>
+    </g>
+    <g text-anchor="middle">
+      <text x="76" y="82">Fixed features</text>
+      <text x="76" y="102" font-style="italic">h(x)</text>
+      <text x="263.5" y="34">Readout A</text>
+      <text x="263.5" y="91">Readout B</text>
+      <text x="263.5" y="148" fill="#18569b">Averaged readout</text>
+    </g>
+  </g>
+</svg>
