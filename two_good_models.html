@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="description" content="Why averaging the same function can give me a different answer, and what it takes to make averaging safe.">
+  <meta name="description" content="A theoretical look at when averaging neural-network weights changes the function, with examples worked out by hand.">
   <title>Two Good Models, One Terrible Average</title>
   <link rel="stylesheet" href="https://latex.vercel.app/style.css">
   <link rel="stylesheet" href="site.css">
@@ -92,20 +92,20 @@
       <header>
         <h1>Two Good Models, One Terrible Average</h1>
         <p class="meta"><time datetime="2026-12-01">1 December, 2026</time></p>
-        <p class="subtitle">Why averaging the same function can give me a different answer, and what it takes to make averaging safe.</p>
+        <p class="subtitle">What would happen if I averaged the weights of two networks that compute the same function?</p>
       </header>
 
-      <p>I want to average two networks that both do the simplest thing I can ask of them. Give either of them 3 and it returns 3. Give either of them −2 and it returns −2. In fact, both return \(x\) for every input \(x\). When I average the weights and run the resulting network, it answers zero every time.</p>
+      <p>Suppose I have two neural networks that both return their input unchanged. Give either one 3 and it would return 3. Give it −2 and it would return −2. What would happen if I averaged their weights? I can choose the weights so that the resulting network would answer zero every time.</p>
 
-      <p>The trick is that I made one network by swapping the other's two hidden neurons. Each neuron brought its connections with it, so the swap preserved the calculation. The average, on the other hand, paired weights by where I had put them. I want to follow both operations carefully enough to see where their answers part company.</p>
+      <p>This is a theoretical analysis. I perform no experiment here. I specify the networks on paper, including their weights, and derive what each average would compute. Even the loss curve comes directly from an equation. For the opening example, I define the second network by swapping the first network's two hidden neurons and carrying their connections along with them.</p>
 
       <h2 id="two-averages">1. Why doesn't averaging weights behave like averaging predictions?</h2>
 
-      <p>There are two places I can put the average. If I run two networks on the same input and they give me 8 and 6, I can average their answers and report 7. That is an ensemble. If each network gives a list of numbers, I can do the same for each position in the list. Both networks have to run whenever I want an answer.</p>
+      <p>There are two places I can put the average. Suppose two networks would return 8 and 6 on the same input. If I average their answers, I get 7. That is an ensemble. If each network gives a list of numbers, I can do the same for each position in the list. Computing that average requires both predictions.</p>
 
       <p>To make one merged model, I average the numbers stored inside the two networks instead. I pair up weights and biases by their position in the arrays, average each pair, and run the resulting network once. Why should a number I average before the first layer give me the same result as a number I average after the last?</p>
 
-      <p>I can see what goes wrong with two multiplications. Model A multiplies an input \(x\) by 1 and then by 2. Model B multiplies \(x\) by 2 and then by 1. Both return \(2x\), so the mean of their answers is \(2x\). But the mean weight in each layer is \(3/2\). Multiply by that twice and I get \(9x/4\).</p>
+      <p>Two multiplications are enough to see what could go wrong. Let model A multiply its input \(x\) by 1 and then by 2. Let model B use 2 and then 1. Either model would return \(2x\), so the mean of their answers would be \(2x\). The mean weight in each layer is \(3/2\). Multiplying by that twice gives \(9x/4\).</p>
 
       \[
         \begin{aligned}
@@ -153,14 +153,14 @@
           <img src="assets/two_good_models/model_b.svg" width="240" height="178" alt="Model B. ReLU unit 1 has incoming and outgoing weights −1. Unit 2 has both weights +1. Linear output x.">
           <img src="assets/two_good_models/model_midpoint.svg" width="240" height="178" alt="Weight midpoint. All four weights are zero. Linear output zero.">
         </div>
-        <figcaption>I swapped the two branches to make B. Averaging by slot pairs every \(+1\) with a \(−1\), so the midpoint always returns zero.</figcaption>
+        <figcaption>B is defined by swapping A's two branches. Averaging by slot pairs every \(+1\) with a \(−1\), so the midpoint must return zero.</figcaption>
       </figure>
 
       <p>In A the top neuron has incoming and outgoing weight \(+1\), and the bottom one has \(−1\) on both sides. In B those pairs trade places. If I average by position, each of the four averages is \((1+(-1))/2=0\). The biases are zero throughout, so the result computes zero. The arithmetic has paired the neuron handling positive inputs with the one handling negative inputs.</p>
 
       <p>Take the input −2 through A. The top neuron receives −2 and gives zero. The bottom neuron receives 2, passes it through, and puts the minus sign back with its outgoing weight. In B the top neuron does that work instead. The two copies agree on the answer even though different slots carry the signal. At the midpoint, both slots receive zero.</p>
 
-      <p>What happens before I reach the midpoint? I let \(t\) run from 0 to 1. At each \(t\) I take a share \(1-t\) of every stored number in A and a share \(t\) of the corresponding number in B. Those shares sum to one. With \(s=1-2t\), the two incoming weights are \(s\) and \(-s\), and the outgoing weights are the same pair.<sup class="sidenote-number" aria-hidden="true"></sup><span class="sidenote" role="note">For the first incoming weight, the blend is \((1-t)1+t(-1)=1-2t\). The second weight starts at \(−1\) and ends at \(+1\), so it has the opposite sign.</span></p>
+      <p>What would the network compute at other points between the two weight lists? Let \(t\) range from 0 to 1. At each \(t\) I take a share \(1-t\) of every stored number in A and a share \(t\) of the corresponding number in B. Those shares sum to one. With \(s=1-2t\), the two incoming weights are \(s\) and \(-s\), and the outgoing weights are the same pair.<sup class="sidenote-number" aria-hidden="true"></sup><span class="sidenote" role="note">For the first incoming weight, the blend is \((1-t)1+t(-1)=1-2t\). The second weight starts at \(−1\) and ends at \(+1\), so it has the opposite sign.</span></p>
 
       \[
         f_t(x)=s\big[\operatorname{ReLU}(sx)-\operatorname{ReLU}(-sx)\big]=s^2x.
@@ -168,7 +168,7 @@
 
       <p>The brackets contain the identity from above with \(sx\) in place of \(x\). They give back \(sx\), which the outer \(s\) multiplies again. That argument works even after the signs swap at \(t=1/2\). The output line starts with slope 1, flattens to zero at the middle, then returns to slope 1. At \(t=1/4\) the slope is \(1/4\), so an input of 4 already gives me 1.</p>
 
-      <p>To turn that picture into a loss curve, I set the target to \(x\) and average squared error uniformly over \([-1,1]\). For each input the error is \((s^2-1)x\). Substituting \(s=1-2t\) and expanding gives \(s^2-1=-4t(1-t)\). Squaring leaves \(16t^2(1-t)^2x^2\), and the average of \(x^2\) on this interval is \(1/3\).<sup class="sidenote-number" aria-hidden="true"></sup><span class="sidenote" role="note">The continuous average is \(\tfrac12\int_{-1}^1 x^2\,dx\). The antiderivative \(x^3/3\) changes by \(2/3\) across the interval, and the factor \(1/2\) divides by the interval length.</span></p>
+      <p>To derive a loss curve, suppose the target is \(x\) and the inputs are spread uniformly over \([-1,1]\). For any input the error would be \((s^2-1)x\). Substituting \(s=1-2t\) and expanding gives \(s^2-1=-4t(1-t)\). Squaring leaves \(16t^2(1-t)^2x^2\). I can average this expression over the whole interval because the average of \(x^2\) there is \(1/3\).<sup class="sidenote-number" aria-hidden="true"></sup><span class="sidenote" role="note">The continuous average is \(\tfrac12\int_{-1}^1 x^2\,dx\). The antiderivative \(x^3/3\) changes by \(2/3\) across the interval, and the factor \(1/2\) divides by the interval length.</span></p>
 
       \[
         L(t)=\frac{16}{3}t^2(1-t)^2.
@@ -183,18 +183,18 @@
           <img src="assets/two_good_models/output_lines.svg" width="360" height="246" alt="The two-neuron network returns x at either endpoint, x divided by four at either quarter point, and zero at the halfway point.">
           <img src="assets/two_good_models/loss_curve.svg" width="360" height="246" alt="Exact mean squared error rises to one third halfway between the two copies. After undoing the swap it stays zero.">
         </div>
-        <figcaption>The loss rises as the output line gets flatter. Once the swap is undone, the output stays at \(x\), so the dashed loss curve stays at zero.</figcaption>
+        <figcaption>Both plots come from the formulas above. The loss rises as the output line gets flatter. If I undo the swap first, the output stays at \(x\) and the dashed loss curve stays at zero.</figcaption>
       </figure>
 
       <h2 id="matching">3. Can I match the neurons before averaging?</h2>
 
-      <p>When I know how the second network was made, I can reverse the shuffle and recover the original weights exactly. With three neurons, say B stores A's neurons in order 3, 1, 2. To rebuild A's order, I read slots 2, 3, 1 from B. That is the inverse permutation. With two separately given networks, the order to use is itself the problem.</p>
+      <p>If B were made by shuffling A, I could reverse the shuffle and recover the original weights exactly. With three neurons, say B stores A's neurons in order 3, 1, 2. To rebuild A's order, I would read slots 2, 3, 1 from B. That is the inverse permutation. If I were given two networks without a known correspondence, finding an order would be the problem.</p>
 
       <p>For a single hidden layer I make one list for each hidden neuron. It contains the incoming weights, the bias, and every outgoing weight. For a proposed pair, I subtract the lists entry by entry, square the differences, and add them. That is the cost of the pair. I want the pairing with the smallest total cost, with each neuron used exactly once. This is called an assignment problem.</p>
 
       <p>Suppose A has three incoming weights \(0,1,5\) and B stores \(3,0,5\), with all biases and outgoing weights equal across the units. The first two units in A both prefer the zero in B. Giving it to the first unit costs zero, while giving it to the second costs 1. If I give it to the first, I can pair 1 with 3 and 5 with 5, for a total cost of 4. If I give it to the second, pairing 0 with 3 already costs 9. Pairing 0 with 5 costs even more. The cheapest choice has to account for what the other units will do with the remaining partners.</p>
 
-      <p>If B really is a shuffled copy, this rule can recover it. The inverse shuffle gives a total cost of zero, and squared differences cannot sum to anything smaller. Any zero-cost pairing matches every entry of every neuron list. If several neurons have identical lists, there may be several zero-cost pairings, but all of them recover the same arrays. With genuinely different weights, the best pairing means the lists are as close as this rule can make them. To know what their average computes I still need to examine the network.</p>
+      <p>If B is a shuffled copy, the inverse shuffle gives a total cost of zero, and squared differences cannot sum to anything smaller. Any zero-cost pairing matches every entry of every neuron list. If several neurons have identical lists, there may be several zero-cost pairings, but all of them recover the same arrays. For two independently trained networks, the closest pairing under this rule would only tell me which ordering minimizes the cost. How well their average predicts would be a separate question about that particular pair.</p>
 
       <p>The rule also makes a choice about which differences count. If I multiply every outgoing difference by two before scoring a pair, its square contributes four times as much. I can get a different pairing from the same two networks by changing that convention. Squared distance is convenient because I can add the costs and solve for the whole pairing. The proof about the shuffled copy is stronger than that choice of convention, because its correct pairing makes every difference individually zero.</p>
 
@@ -213,7 +213,7 @@
 
       <h2 id="fixed-features">4. When can I prove that averaging works?</h2>
 
-      <p>There is a case where I can make the average work by construction. Both models compute the same hidden values for a given input. They may give those values different weights in the final layer, but the last layer only multiplies and adds. I'll call it the readout, since it reads the hidden values and turns them into an answer.</p>
+      <p>Suppose both models compute the same hidden values for every input. They may give those values different weights in the final layer, but the last layer only multiplies and adds. I'll call it the readout, since it reads the hidden values and turns them into an answer. Under these assumptions I can prove what the average would do.</p>
 
       <p>Suppose one hidden feature returns 4 and the two readouts multiply it by 2 and 6. Averaging the two contributions gives \((8+24)/2=16\). Averaging the two weights gives 4, which also gives 16 when I multiply by the shared feature. I can repeat this for every feature and then add the results. The final bias contributes an ordinary average too. Earlier, I averaged two factors that were both changing. Here I only average the factor in the final layer.</p>
 
@@ -221,7 +221,7 @@
         f_{\mathrm{merged}}(x)=(1-t)f_A(x)+tf_B(x).
       \]
 
-      <p>The left side is the prediction from one network with its final weights and bias averaged in shares \(1-t\) and \(t\). The right side runs both networks and averages their numerical outputs with those same shares. The equality holds for every \(x\) because the features agree for every \(x\). If I then turn raw output scores into probabilities, that extra operation matters. The equality applies at the point where I finish the weighted sums, before I turn them into probabilities.</p>
+      <p>The left side is what one network would predict with its final weights and bias averaged in shares \(1-t\) and \(t\). The right side is what an ensemble would predict using the same shares. The equality holds for every \(x\) because the features agree for every \(x\). If I then turn raw output scores into probabilities, that extra operation matters. The equality applies at the point where I finish the weighted sums, before I turn them into probabilities.</p>
 
       <p>I have to be precise about what stays fixed. Two networks could have hidden layers of the same size, with a unit in each that responds to large positive inputs, and still return different hidden values on the very same input. Even identical starting weights only give me identical features at the start. Holding the feature calculation fixed is a sufficient condition. The two-layer example shows how agreement can fail once the two factors are free to vary.</p>
 
@@ -248,11 +248,11 @@
 
       <h2 id="distance">5. What does distance between two models actually measure?</h2>
 
-      <p>When I say two sets of weights are far apart, I mean I took the difference of each pair of stored numbers, squared those differences, added them, and took the square root. That is Euclidean distance in parameter space, where each coordinate is a stored number. In the two-neuron example, all four weights change by 2 in magnitude when I swap the neurons. The biases add nothing to the distance, so I get \(\sqrt{4\cdot 2^2}=4\).</p>
+      <p>To find the distance between two weight lists, I take the difference of each pair of stored numbers, square those differences, add them, and take the square root. That is Euclidean distance in parameter space, where each coordinate is a stored number. In the two-neuron example, all four weights differ by 2 in magnitude. The biases add nothing to the distance, so I get \(\sqrt{4\cdot 2^2}=4\).</p>
 
       <p>To measure behaviour, I can ask a different question. On each input, how far apart are the two answers? I can square that difference and average it over whatever inputs I care about. For my two copies, \(f_A(x)-f_B(x)=0\) for every \(x\), so their average squared difference is zero for any choice of inputs. The weight distance of 4 and the output difference of zero describe the same pair. One looks at how I stored the calculation and the other looks at what the calculation returns.</p>
 
-      <p>The loss curve asks a third question. How well does each model along the straight path fit the target? Here the target is \(x\), and the endpoint predictions both equal \(x\). The midpoint always says zero, so it has positive loss even though the endpoints agree. If I measure on inputs concentrated near zero, the same midpoint has smaller squared error, because the targets are smaller there. The curve depends on the route through the weights and on the targets and inputs I use to evaluate it.</p>
+      <p>The loss curve asks a third question. How well would each model along the straight path fit the target? Here the target is \(x\), and the endpoint predictions both equal \(x\). The midpoint always says zero, so it has positive loss even though the endpoints agree. If I chose inputs concentrated near zero instead, the midpoint's average squared error would be smaller because the targets would be smaller. The curve depends on both the path through the weights and the input and target assumptions.</p>
 
       <p>I can also make a small change in weights produce a large change in an answer. In the two-layer multiplication example, give both models a fixed second weight \(M\). Let the two first weights differ by just \(\varepsilon\). On input 1 the two outputs differ by \(M\varepsilon\). The stored lists differ only by \(\varepsilon\) in one entry, but I can choose \(M\) so that the output difference is large. The effect of a weight difference depends on what the rest of the calculation does with it.</p>
 
@@ -262,7 +262,7 @@
 
       <p>I can even join those two weight lists by a path that keeps the function fixed. I let the incoming weight grow gradually from 1 to 4 and set the outgoing weight to its reciprocal at each step. Their product stays at 1, and the incoming weight stays positive, so the network returns \(\operatorname{ReLU}(x)\) along the whole path. At an incoming weight of \(5/2\), this path uses an outgoing weight of \(2/5\). The straight average uses \(5/8\) instead. The straight path and the path that preserves the function pass through different weight lists, even though they start and finish at the same places.</p>
 
-      <p>I began with two copies that agreed on every input and discovered that I could break their average by moving just two neurons. Before I average a new pair, I want to know how the stored pieces correspond, whether the hidden calculations agree, and what the new weights actually compute. The answers to those questions are what turn averaging from a line of arithmetic into an argument I can check.</p>
+      <p>The construction answers the opening question. Two networks can agree on every input and still give a bad weight average, simply because the weights are ordered differently. Undoing a known shuffle recovers the original weights. Keeping the features fixed gives a different guarantee, since then averaging the last layer averages the outputs. For a new pair of trained models I would still have to check which assumptions hold and evaluate how the average predicts. The algebra tells me what to look for.</p>
     </article>
   </main>
   <footer>&copy; 2026 Pratyaksh Patel</footer>
