@@ -66,15 +66,15 @@
     .diagram-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.6rem; }
     .plot-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.85rem; }
     .viz img { display: block; width: 100%; margin: auto; }
+    .viz .experiment-plot { max-width: 32rem; }
     .viz .readout-diagram { max-width: 29rem; }
     .viz figcaption { margin-top: 0.7rem; }
-    .opening-example { width: auto; margin-top: 1rem !important; }
-    .opening-example td, .opening-example th { text-align: center; }
     .math-note { margin: 1.1rem 0 1.5rem; padding-left: 0.8rem; border-left: 2px solid #777; }
     .math-note summary { cursor: pointer; color: #0000ee; }
     .math-note[open] summary { margin-bottom: 0.8rem; }
     .further-reading { margin-top: 2.5rem; border-top: 1px solid #aaa !important; }
     @media (max-width: 650px) {
+      .viz.experiment-figure { padding: 0.45rem !important; }
       .diagram-grid, .plot-grid { grid-template-columns: 1fr; }
       .diagram-grid img { max-width: 18rem; }
       .plot-grid img { max-width: 23rem; }
@@ -98,266 +98,152 @@
         <p class="subtitle">Why averaging the same function can give me a different answer, and what it takes to make averaging safe.</p>
       </header>
 
-      <p>I want to average a neural network with another version of itself. Both versions return the input unchanged. Give them 3 and I get 3. Give them −2 and I get −2. I expect their average to manage the same small task. Instead, I average their weights and get zero for every input.</p>
+      <p>I train a small network to read handwritten digits. Then I make a copy and shuffle its hidden neurons, keeping every connection attached to the neuron it belongs to. The copy gives the same answers as the original. How badly could I do by averaging the two?</p>
 
-      <table class="opening-example" aria-label="Predictions from the two copies and their weight midpoint">
-        <thead>
-          <tr><th scope="col">Input</th><th scope="col">Model A</th><th scope="col">Weight midpoint</th><th scope="col">Model B</th></tr>
-        </thead>
-        <tbody>
-          <tr><th scope="row">3</th><td>3</td><td>0</td><td>3</td></tr>
-          <tr><th scope="row">−2</th><td>−2</td><td>0</td><td>−2</td></tr>
-        </tbody>
-      </table>
+      <p>The original and its shuffled copy each get <strong>96.64%</strong> of the MNIST test images right. Averaging their stored weights gives one network that gets <strong>80.75%</strong> right. Put the neurons back in order before averaging and I get my original model back. Then I train a second network from scratch and try the same idea without knowing which neurons to pair.</p>
 
-      <p>Here is what I mean by averaging the weights. I take the first stored number in A and the first in B, add them, and divide by two. I do that for every number in both layers, then use the resulting list to run a single network. If I start with two identical lists, I get the very same list back. My two copies agree in a different sense. They give the same answer on every input, but inside the lists I have swapped the order of two hidden neurons.</p>
+      <h2 id="two-averages">1. Why doesn't averaging weights behave like averaging predictions?</h2>
 
-      <p>I like this example because I can check the whole thing on paper. We need four weights, two copies of the same little function, and a way to tell which neuron is doing which job.</p>
+      <p>There are two places I can put the average. If I run both digit readers and each gives me a probability for the digit 7, say 80% and 60%, I can average those answers and report 70%. I do the same for every digit. That is a probability ensemble. Both networks have to run whenever I want an answer.</p>
 
-      <h2 id="two-neurons">Two neurons are enough</h2>
+      <p>To make one merged model, I average the numbers stored inside the two networks instead. I pair up weights and biases by their position in the arrays, average each pair, and run the resulting network once. Why should a number I average before the first layer give me the same result as a number I average after the last?</p>
 
-      <p>I start with ReLU, the rule that keeps a positive number and replaces a negative one with zero. It returns 3 from 3, zero from −3, and zero from zero. In shorthand, \(\operatorname{ReLU}(z)=\max(0,z)\) just says to take the larger of zero and the number \(z\).<sup class="sidenote-number" aria-hidden="true"></sup><span class="sidenote" role="note">ReLU stands for rectified linear unit. I drew its two straight pieces in <a href="activation_functions.html#relu">my activation functions essay</a>.</span></p>
-
-      <p>My network takes a single number \(x\). The two hidden neurons each multiply \(x\) by an incoming weight and apply ReLU. Then the output multiplies each of those two results by its own outgoing weight and adds them. The biases, which would add a constant before a hidden ReLU or to the final sum, are all zero. The output itself is just a signed sum.</p>
-
-      \[
-        f_A(x)=\operatorname{ReLU}(x)-\operatorname{ReLU}(-x)=x.
-      \]
-
-      <p>The first neuron uses \(+1\) on the way in and \(+1\) on the way out. The second uses \(−1\) on both sides. For \(x\geq 0\), the first ReLU passes \(x\) through and the second gives zero. For \(x&lt;0\), the first gives zero and the second gives \(-x\), a positive number. Subtracting that positive number gives \(x\) again. At zero both terms vanish.</p>
-
-      \[
-        f_B(x)=-\operatorname{ReLU}(-x)+\operatorname{ReLU}(x)=x.
-      \]
-
-      <p>In B the neuron that handles negative inputs goes in slot 1, with both of its weights. The one that handles positive inputs goes in slot 2. I am adding the same two contributions in the opposite order, so \(f_B\) gives the same answer as \(f_A\) for every \(x\). The letters name the models and \(f_A(x)\) simply means the answer A gives on input \(x\).</p>
-
-      <figure class="viz">
-        <div class="diagram-grid">
-          <img src="assets/two_good_models/model_a.svg" width="240" height="178" alt="Model A. The input and output weights are both +1 for ReLU unit 1 and both −1 for ReLU unit 2. Linear output x.">
-          <img src="assets/two_good_models/model_b.svg" width="240" height="178" alt="Model B. The input and output weights are both −1 for ReLU unit 1 and both +1 for ReLU unit 2. Linear output x.">
-          <img src="assets/two_good_models/model_midpoint.svg" width="240" height="178" alt="Weight midpoint. All four connections to and from the ReLU units have weight zero. Linear output zero.">
-        </div>
-        <figcaption>Each endpoint returns \(x\). Averaging by slot pairs the positive branch in one copy with the negative branch in the other, so all four midpoint weights become zero.</figcaption>
-      </figure>
-
-      <p>Read the stored weights from top to bottom. A has \((1,-1)\) going in and \((1,-1)\) coming out. B has \((-1,1)\) going in and \((-1,1)\) coming out. I average the first entries to get zero, then the second entries to get zero, in both layers. The biases stay zero. The two hidden units see zero whatever I supply as \(x\), and the output is zero too.</p>
-
-      <p>Take the input −2 and follow it through A. The top unit receives −2 and goes quiet. The bottom unit receives 2, passes it through, and contributes −2 after the outgoing multiplication. In B the top unit does all that work and the bottom unit goes quiet. At the midpoint, both go quiet. The two copies solved the same problem by taking turns in different slots.</p>
-
-      <p>When I wrote B, I knew exactly which neuron had moved. The averaging rule had access only to the slot numbers. Slot 1 was the positive half of the calculation in one copy and the negative half in the other. That is enough to account for the entire failure.</p>
-
-      <h2 id="two-averages">When do I take the average?</h2>
-
-      <p>There is another thing I could have done with those two copies. I could run both on the same input and average their predictions. On input \(x\), that gives \((x+x)/2=x\). Both copies finish doing their own arithmetic before I combine anything. With weight averaging, I combine the numbers before either layer runs, and I get a different answer.</p>
-
-      <p>It is tempting to put the blame on ReLU. Let me take it out. I use a two-layer network with just one number in each layer. The first layer multiplies the input \(x\) by \(a\), then the second multiplies that result by \(b\). The prediction is \(b(ax)=abx\). Now take a second model with first-layer weight \(c\) and second-layer weight \(d\).</p>
+      <p>I can see what goes wrong with two multiplications. Model A multiplies an input \(x\) by 1 and then by 2. Model B multiplies \(x\) by 2 and then by 1. Both return \(2x\), so the mean of their answers is \(2x\). But the mean weight in each layer is \(3/2\). Multiply by that twice and I get \(9x/4\).</p>
 
       \[
         \begin{aligned}
-          \text{Average predictions} &= \frac{ab+cd}{2}\,x,\\
-          \text{Average weights first} &= \frac{(a+c)(b+d)}{4}\,x.
+          \text{Average predictions} &= \tfrac12(ab+cd)x,\\
+          \text{Average weights first} &= \tfrac14(ab+ad+cb+cd)x.
         \end{aligned}
       \]
 
-      <p>The first line adds two completed predictions, each built from its own pair of weights. In the second line I multiply the average first-layer weight by the average second-layer weight. Each of those averages contributes a factor of \(1/2\), which is where the 4 comes from. Open up the second numerator and I get \(ab+ad+cb+cd\). The \(ad\) and \(cb\) terms use a first layer from one model and a second layer from the other. They never appeared when I ran the original pair.<sup class="sidenote-number" aria-hidden="true"></sup><span class="sidenote" role="note"><strong>Exact difference.</strong> Multiply the first numerator by two to give both fractions denominator 4. Subtracting leaves \(ad+cb-ab-cd=-(a-c)(b-d)\), then I multiply by \(x/4\).</span></p>
+      <p>Here \(a,b\) are the two weights in A and \(c,d\) are the weights in B, in layer order. In the second line I multiply \((a+c)/2\) by \((b+d)/2\). The terms \(ad\) and \(cb\) pair layers that never ran together in either original model. Even a network that is linear in its input can depend on products of its weights. A digit reader has another step. It turns ten raw scores into probabilities. I average those probabilities for the ensemble and recompute them from scratch for the merged model.</p>
 
-      <p>Try \((a,b)=(1,2)\) and \((c,d)=(2,1)\). Both models double the input. The mean weights are \(3/2\) in both layers, so the new network multiplies by \(9/4\). I can see a case where the two averages agree, too. If \(a=c\), the first layer produces the same number in both copies and I am only averaging the multiplier applied to that number. The difference in the sidenote vanishes.</p>
+      <h2 id="permutation">2. Does “neuron 17” mean the same thing in two networks?</h2>
 
-      <p>Those extra terms also help me read the original example. The negative-input branch used two negative weights for a reason. One made the negative input visible to ReLU, and the other put the sign back. If I combine the weights of that branch with those of the opposite branch before the calculation, I lose both parts of the arrangement at once.</p>
+      <p>Let me move neuron 17 into slot 3. I take its incoming weights and its bias with it, so it still computes the same number. I also move every weight going out of that neuron, so the next layer still uses that number in the same way. Every neuron in the next layer adds up the same contributions as before. Only their order has changed. This freedom is called permutation symmetry.</p>
 
-      <p>What fooled me is the word <em>linear</em>. With the weights fixed, doubling the input doubles the answer. Once I vary the weights, it is their product that matters. ReLU brings another complication because it can change which inputs a neuron passes through. I already have a mismatch with nothing more than multiplication.</p>
-
-      <h2 id="permutation">What if I rename every neuron?</h2>
-
-      <p>I can make the swap argument for a whole layer. Each hidden neuron gets the input, forms its own weighted sum, adds its own bias, and applies ReLU. The output then takes a weighted sum of those results and adds one more bias. Written as one line, the calculation is</p>
+      <p>I can do the whole thing with two neurons. The first keeps the positive part of \(x\). The second keeps the positive part of \(-x\), then contributes it with a minus sign. Both use ReLU, the rule that passes positive inputs through and gives zero otherwise.<sup class="sidenote-number" aria-hidden="true"></sup><span class="sidenote" role="note">ReLU stands for rectified linear unit. \(\operatorname{ReLU}(z)=\max(0,z)\) picks the larger of \(z\) and zero. See <a href="activation_functions.html#relu">my activation functions essay</a> for the graph.</span></p>
 
       \[
-        f(x)=\sum_{i=1}^{H} v_i\operatorname{ReLU}(w_i^\top x+b_i)+c.
+        f(x)=\operatorname{ReLU}(x)-\operatorname{ReLU}(-x)=x.
       \]
 
-      <p>Here \(H\) counts the hidden neurons and \(i\) is a slot number from 1 to \(H\). For slot \(i\), the list \(w_i\) contains its incoming weights, \(b_i\) adds its hidden bias, and \(v_i\) tells me how much of the activated result to send to the output. The sum adds all those contributions and \(c\) adds the final bias.<sup class="sidenote-number" aria-hidden="true"></sup><span class="sidenote" role="note"><strong>What the transpose does.</strong> \(w_i^\top x\) multiplies corresponding entries of \(w_i\) and \(x\), then adds the products. For a one-number input it is just \(w_ix\).</span></p>
+      <p>If \(x\) is positive, the first term returns \(x\) and the second is zero. If \(x\) is negative, the first term is zero and the second returns \(-x\), which I subtract to get \(x\). At zero both terms vanish. Adding the two contributions in the opposite order gives the same answer. Now look at what happens to the four stored weights.</p>
 
-      <p>Now I pick any order for the slots. Suppose I move neuron 3 into slot 1. I have to move its incoming weights, its hidden bias, and its outgoing weight together. Once all three pieces move, the full term inside the sum goes with them. The function is the same because adding the same terms in a different order gives the same total. The argument works for any input, since I never had to choose a value of \(x\).</p>
-
-      <p>This freedom is called permutation symmetry. It gives me a lot of room to change the stored list without changing the answer. I have \(H\) choices for the first slot, then \(H-1\) for the next, down to one for the last. Their product is \(H!\), the number of orderings. With identical neurons some of those orderings produce the very same list, because exchanging identical pieces leaves every number where it was.</p>
-
-      <p>The bookkeeping matters as soon as more layers are involved. If one layer hands its results to another layer in a new order, the receiving layer has to read those results in that order too. In the two-neuron example, that is why the outgoing weights had to follow the incoming weights when I built B.</p>
-
-      <details class="math-note">
-        <summary>The same proof using matrices</summary>
-        <p>I write a \(d\)-number input \(x\) as a column. The first weight matrix \(W_1\) has \(H\) rows and \(d\) columns, one row per hidden unit, and \(b_1\) has \(H\) entries. For \(k\) outputs, \(W_2\) has \(k\) rows and \(H\) columns, one column per hidden unit, and \(b_2\) has \(k\) entries. The forward rule is \(W_2\operatorname{ReLU}(W_1x+b_1)+b_2\), with ReLU applied separately to each entry. In the small example \(W_{1,A}=[1,-1]^\top\), \(W_{2,A}=[1,-1]\), \(W_{1,B}=[-1,1]^\top\), and \(W_{2,B}=[-1,1]\). Both models have zero biases.</p>
-
-        \[
-          \begin{aligned}
-          W'_1&=PW_1,& b'_1&=Pb_1,\\
-          W'_2&=W_2P^\top,& b'_2&=b_2.
-          \end{aligned}
-        \]
-
-        <p>\(P\) is a permutation matrix. Multiplying a column by \(P\) reorders its entries, and \(P^\top\) undoes that order, so \(P^\top P=I\), where \(I\) leaves a column unchanged. The first row of equations moves the incoming rows and biases, while the second moves the corresponding outgoing columns and keeps the final bias. Since ReLU treats each entry separately, \(\operatorname{ReLU}(Pz)=P\operatorname{ReLU}(z)\) for any hidden column \(z\).</p>
-
-        \[
-          \begin{aligned}
-          f'(x)
-          &=W_2P^\top\operatorname{ReLU}(P(W_1x+b_1))+b_2\\
-          &=W_2P^\top P\operatorname{ReLU}(W_1x+b_1)+b_2\\
-          &=W_2\operatorname{ReLU}(W_1x+b_1)+b_2.
-          \end{aligned}
-        \]
-
-        <p>The first line inserts the reordered weights. The second moves the shuffle past ReLU. The two shuffles then cancel, giving the original output. In a plain feedforward stack, layer \(\ell\) uses \(W'_\ell=P_\ell W_\ell P_{\ell-1}^\top\) and \(b'_\ell=P_\ell b_\ell\). The right factor accounts for the previous layer's order and the left factor sets the current layer's order. The input and output orders stay fixed. The equality is in exact arithmetic. In floating point, changing the order of additions can change rounding slightly.</p>
-      </details>
-
-      <h2 id="interpolation">What happens between the copies?</h2>
-
-      <p>So far I have checked A, B, and the point exactly halfway between them. I want to know what happens everywhere in between. I let \(t\) run from 0 to 1. Start with A at \(t=0\), end with B at \(t=1\), and take a weighted average of the two lists at every step.</p>
-
-      \[
-        \theta_t=(1-t)\theta_A+t\theta_B.
-      \]
-
-      <p>The letter \(\theta\) stands for the whole list of weights and biases. At \(t=1/4\), every entry is three parts A and one part B. For the first incoming weight that gives \(3/4-1/4=1/2\). In general it gives \(s=1-2t\). The other incoming weight is \(-s\), and the outgoing weights follow the same pattern.</p>
-
-      \[
-        f_t(x)=s\operatorname{ReLU}(sx)-s\operatorname{ReLU}(-sx)=s^2x.
-      \]
-
-      <p>Pull out the common factor \(s\) from the two terms. Inside the brackets I have \(\operatorname{ReLU}(sx)-\operatorname{ReLU}(-sx)\), which is \(sx\) by the identity I proved for every real input. Multiplying by the factor outside gives \(s^2x\). This works on the other side of the midpoint too, where \(s\) is negative. The slope of the output line falls from 1 to 0 and climbs back to 1. A quarter of the way in, I already have slope \(1/4\), so feeding in 4 returns 1.</p>
-
-      <p>To measure the mistake, I set the target to \(x\) and choose inputs uniformly from \([-1,1]\). I subtract the target, square the difference, and average the squared answers. The output error is \((s^2-1)x\). Expanding \((1-2t)^2-1\) gives \(-4t(1-t)\), so squaring the error gives \(16t^2(1-t)^2x^2\).</p>
-
-      \[
-        L(t)=\mathbb{E}\big[(f_t(x)-x)^2\big]=\frac{16}{3}t^2(1-t)^2.
-      \]
-
-      <p>\(\mathbb E\) means average over the chosen inputs. Only \(x^2\) varies with the input, and its average is \(1/3\).<sup class="sidenote-number" aria-hidden="true"></sup><span class="sidenote" role="note">The interval has length 2, so the continuous average of \(x^2\) is \(\tfrac12\int_{-1}^1 x^2\,dx=\tfrac13\). Evaluating the antiderivative \(x^3/3\) at 1 and −1 gives a difference of \(2/3\), which I divide by 2. On a finite grid I use the mean of the actual squared grid values.</span> The loss is zero at both ends and \(1/3\) halfway through, where the model always answers zero and the squared error is exactly \(x^2\). The hump tells me what happens when I take this particular straight route through the stored numbers. If I undo the swap before I start, the route stays at A and the loss is zero all the way across.</p>
-
-      <figure class="viz">
-        <div class="plot-grid">
-          <img src="assets/two_good_models/output_lines.svg" width="360" height="246" alt="Three exact output lines. At t equals 0 or 1 the output is x. At t equals one quarter or three quarters the output is x divided by 4. At t equals one half the output is zero.">
-          <img src="assets/two_good_models/loss_curve.svg" width="360" height="246" alt="Mean squared error against y equals x for continuous uniform inputs from minus one to one. The direct path rises from zero to one third at the midpoint, then returns to zero. Undoing the swap gives zero loss throughout.">
+      <figure class="viz" id="two-neurons">
+        <div class="diagram-grid">
+          <img src="assets/two_good_models/model_a.svg" width="240" height="178" alt="Model A. ReLU unit 1 has incoming and outgoing weights +1. Unit 2 has both weights −1. Linear output x.">
+          <img src="assets/two_good_models/model_b.svg" width="240" height="178" alt="Model B. ReLU unit 1 has incoming and outgoing weights −1. Unit 2 has both weights +1. Linear output x.">
+          <img src="assets/two_good_models/model_midpoint.svg" width="240" height="178" alt="Weight midpoint. All four weights are zero. Linear output zero.">
         </div>
-        <figcaption>The output line gets flatter as the weights approach the midpoint. The loss curve measures the resulting error. Undo the swap and the line stays at \(f(x)=x\), so the dashed loss curve stays at zero.</figcaption>
+        <figcaption>I swapped the two branches to make B. Averaging by slot pairs every \(+1\) with a \(−1\), so the midpoint always returns zero.</figcaption>
       </figure>
 
-      <h2 id="matching">Can I put the neurons back in order?</h2>
+      <p>For the experiment, I train on all 60,000 training images in <a href="https://github.com/cvdfoundation/mnist">MNIST</a>. Each 28 by 28 image goes in as 784 pixel values. The network has one hidden layer of 64 ReLU units and ten output scores, one per digit. I train for 12 passes through the dataset, then keep the weights fixed. To make the copy, I shuffle the 64 incoming weight rows, hidden biases, and outgoing weight columns together. On all 10,000 test images, the largest absolute change in any raw score is about \(10^{-14}\), which is rounding. The predicted labels agree.</p>
 
-      <p>For my two copies I know exactly what to do. I swapped B's two neurons once to make it, so I swap them again. B then has the same incoming weights, outgoing weights, and biases as A. The average of the two lists is A at every \(t\). This repair is exact because I know how the second list was made.</p>
+      <p>Now I draw a straight line between the two sets of stored numbers. If \(t=0\) I use the original, if \(t=1\) I use the copy, and if \(t=1/2\) I average them equally. At each of 41 positions I run that one model on the same test images. I plot mean cross-entropy, which penalizes a model for putting little probability on the correct digit.<sup class="sidenote-number" aria-hidden="true"></sup><span class="sidenote" role="note">On one image the loss is \(-\log p\), where \(p\) is the probability assigned to its correct digit. A probability of 1 gives zero loss, while a confident mistake can have very large loss.</span></p>
 
-      <p>Suppose the two networks were trained separately and I have to choose the pairs myself. For one hidden layer, I can describe each unit with a list containing all its incoming weights, its bias, and all its outgoing weights. For one output the last part is a single number. For several outputs it is a column, with one weight for each output. I compare two units by subtracting their lists entry by entry, squaring each difference, and adding.</p>
+      <figure class="viz experiment-figure" id="mnist-shuffle">
+        <img class="experiment-plot" src="assets/two_good_models/mnist_shuffle.svg" width="460" height="250" alt="MNIST test cross-entropy along 41 weight averages. The direct path to a shuffled copy rises from 0.113 to 0.589 at the midpoint and returns to 0.113. The path after undoing the shuffle is flat at 0.113.">
+        <figcaption>The direct midpoint raises test loss from 0.113 to 0.589. Undo the shuffle and the entire line stays at the original model, with test loss 0.113.</figcaption>
+      </figure>
 
-      \[
-        D_{ij}=\sum_m (u^A_{i,m}-u^B_{j,m})^2.
-      \]
+      <p>The hump has a simple cause. The endpoints do the same computation, but the average mixes pieces by slot. Once I undo the shuffle, both arrays are literally the same, so there is nothing left to mix. The flat line follows from that equality. The height of the hump is something I measured on this model and this test set.</p>
 
-      <p>\(D_{ij}\) is the cost of pairing unit \(i\) from A with unit \(j\) from B. The index \(m\) runs through the entries of the two lists \(u_i^A\) and \(u_j^B\). To pick a full pairing, each unit gets exactly one partner, and I look for the pairing with the smallest total cost. Suppose the first two units in A both prefer the first unit in B. I cannot give them both that partner. I have to compare complete pairings and see where the extra cost is smallest.</p>
+      <details class="math-note" id="interpolation">
+        <summary>The two-neuron path, worked out exactly</summary>
+        <p>With \(\theta_A,\theta_B\) denoting the two complete lists of weights and biases, the list at position \(t\) is \(\theta_t=(1-t)\theta_A+t\theta_B\). Let \(s=1-2t\). In the two-neuron example the incoming weights and the outgoing weights are both \((s,-s)\).</p>
 
-      <p>That rule tells me how to add up differences between weights. Prediction error is a separate calculation, and this rule gives me a candidate average to evaluate. In a deeper network there is a second complication. A weight connecting adjacent layers belongs to the incoming list of one unit and the outgoing list of another. Changing the order of one layer changes how I compare its neighbor. The weight-matching method in <a href="https://arxiv.org/html/2209.04836v6#S3.SS2">Git Re-Basin</a> takes those dependencies into account by updating one layer's pairing at a time.</p>
+        \[
+          f_t(x)=s\big[\operatorname{ReLU}(sx)-\operatorname{ReLU}(-sx)\big]=s^2x.
+        \]
+
+        <p>The quantity in brackets is \(sx\), by the identity above, including when \(s\) is negative. The slope is 1 at both ends and 0 halfway through. The error against the target \(x\) is \((s^2-1)x=-4t(1-t)x\). Squaring gives \(16t^2(1-t)^2x^2\). With \(x\) uniformly distributed on \([-1,1]\), its mean square is \(1/3\).<sup class="sidenote-number" aria-hidden="true"></sup><span class="sidenote" role="note">The continuous average is \(\tfrac12\int_{-1}^1 x^2\,dx\). Evaluating \(x^3/3\) at the two ends gives a difference of \(2/3\), and dividing by the interval length gives \(1/3\).</span> So the mean squared error is \(16t^2(1-t)^2/3\), exactly.</p>
+        <figure class="viz">
+          <div class="plot-grid">
+            <img src="assets/two_good_models/output_lines.svg" width="360" height="246" alt="The two-neuron network returns x at either endpoint, x divided by four at either quarter point, and zero at the halfway point.">
+            <img src="assets/two_good_models/loss_curve.svg" width="360" height="246" alt="Exact mean squared error rises to one third halfway between the two copies. After undoing the swap it stays zero.">
+          </div>
+          <figcaption>Here the output line and squared loss come straight from the equations.</figcaption>
+        </figure>
+      </details>
+
+      <h2 id="matching">3. Can I match the neurons before averaging?</h2>
+
+      <p>Undoing a shuffle I made myself is easy. In a second run I start the same kind of network from different random weights and train it on the same images. Now I have two models that can read digits, but I have no record of which unit in one should go with which unit in the other. Can I make a useful guess from the weights alone?</p>
+
+      <p>For each hidden neuron, I list all 784 incoming weights, its bias, and all ten outgoing weights. For any proposed pair, I subtract the two lists entry by entry, square each difference, and add. That number is the cost of the pair. I want the pairing with the smallest total cost, with each neuron used exactly once. That last rule is what makes it an assignment problem. If two units both want the same partner, I have to compare what happens to the total when one settles for its second choice.</p>
+
+      <p>I solve that assignment, reorder B's hidden units to match A, then repeat the same 41 weight averages. Matching only reads the two sets of weights. The test images come into play when I measure how well the average works. The reordered B still gives the same scores as B up to rounding, so the two lines below finish at the same loss.</p>
+
+      <figure class="viz experiment-figure" id="mnist-independent">
+        <img class="experiment-plot" src="assets/two_good_models/mnist_independent.svg" width="460" height="250" alt="MNIST test cross-entropy for two independently trained networks. Direct averaging gives midpoint loss 0.750. Weight matching lowers midpoint loss to 0.153. Both paths end at the same loss.">
+        <figcaption>Matching moves midpoint test loss from 0.750 to 0.153. The endpoints have losses 0.113 and 0.118. Both MNIST figures use the same loss scale.</figcaption>
+      </figure>
+
+      <p>Matching gets most of the way back to the original models. Direct averaging gets 74.78% of test images right. Matching before averaging brings that to 95.74%, close to the original networks at 96.64% and 96.34%. The loss plot still shows a rise between the endpoints. The assignment minimizes a weight distance, and the plot tells me how much that helped on test images.</p>
+
+      <p>What if I go back to the ensemble from the first question? Running both original models and averaging their probabilities gets 96.76% accuracy and 0.109 test loss. That is the best result of the three ways I combined this pair. It also takes two forward passes per image, while either weight average takes one.</p>
+
+      <p>In a deeper network, matching one layer changes how its neighbor reads its inputs, so the pairings across layers depend on each other. <a href="https://arxiv.org/html/2209.04836v6#S3.SS2">Git Re-Basin</a> handles this by updating one layer's assignment at a time. In some experiments on independently trained networks, the authors found a reordering that removed the rise in loss between models. They also show a counterexample where none of the possible reorderings yields a low-loss straight line. My one-layer example shows something in between: I can make the path better and still have a hill to cross.</p>
 
       <details class="math-note">
-        <summary>The matching objective and which way to reorder B</summary>
-        <p>For a small example, let the incoming weights be \((0,1,5)\) in A and \((3,0,5)\) in B, with the same bias and outgoing weight for all six units. Each cost below is just the squared difference between two incoming weights.</p>
-        <table aria-label="Squared costs of pairing three units from each model">
-          <thead><tr><th scope="col">Units</th><th scope="col">B1</th><th scope="col">B2</th><th scope="col">B3</th></tr></thead>
-          <tbody>
-            <tr><th scope="row">A1</th><td>9</td><td><strong>0</strong></td><td>25</td></tr>
-            <tr><th scope="row">A2</th><td><strong>4</strong></td><td>1</td><td>16</td></tr>
-            <tr><th scope="row">A3</th><td>4</td><td>25</td><td><strong>0</strong></td></tr>
-          </tbody>
-        </table>
-        <p>A1 and A2 both prefer B2. Giving it to A1 frees B1 for A2 and leaves B3 for A3. The total is 4. Every other pairing moves A1 away from B2 or moves A2 to B3, either of which already costs more than 4.</p>
-        <p>Let \(q(i)\) be the old slot in B that will move into slot \(i\) to match A. I minimize \(\sum_i D_{i,q(i)}\) over all one-to-one pairings. Expanding one cost gives \(\|u_i^A\|_2^2+\|u_j^B\|_2^2-2(u_i^A)^\top u_j^B\). The squared norms are sums of squared entries, and the dot product adds products of matching entries. Every full pairing uses each list once, so the squared norms always add to the same total. Minimizing the cost therefore amounts to maximizing the sum of the dot products.</p>
+        <summary>How the assignment uses incoming rows and outgoing columns</summary>
+        <p>Let \(W_1\) store one row of incoming weights per hidden unit, \(b_1\) store the hidden biases as a column, and \(W_2\) store one column of outgoing weights per hidden unit. The dot product of two neuron lists adds the products of their corresponding entries. The squared distance between the lists is the sum of both squared lengths minus twice that dot product. Every full pairing uses both sets of lists once, so the squared lengths add to the same total. I can maximize the sum of dot products to minimize the sum of squared distances.</p>
 
         \[
           S=W_1^A(W_1^B)^\top+b_1^A(b_1^B)^\top+(W_2^A)^\top W_2^B.
         \]
 
-        <p>Entry \(S_{ij}\) adds the dot product of the incoming rows, the product of the two hidden biases, and the dot product of the outgoing columns. I reorder B's first-layer rows and hidden biases by \(q\), and its second-layer columns by the same \(q\). The final bias has no hidden slot, so it stays in place during matching and can still be averaged afterward. If B was built by taking A's slots in order \((3,1,2)\), I recover A by taking B's slots in order \((2,3,1)\). In array code this undoing order is <code>argsort(p)</code> for the original order <code>p</code>. Identical lists can give tied pairings with the same result.</p>
+        <p>Entry \(S_{ij}\) is the dot product for unit \(i\) of A and unit \(j\) of B. The three terms compare the incoming rows, multiply the two biases, and compare the outgoing columns. A transpose, written \(\top\), exchanges rows and columns so the right entries are multiplied together. The solver tells me which old slot in B to put in each slot of A. I apply that order to the rows of B's \(W_1\), entries of \(b_1\), and columns of \(W_2\). The output bias stays put.</p>
       </details>
 
-      <h2 id="fixed-features">A case where the average really works</h2>
+      <h2 id="fixed-features">4. Why does averaging sometimes work surprisingly well already?</h2>
 
-      <p>I want a condition I can actually use in a proof. Suppose both models compute exactly the same list of intermediate values \(h(x)\) for every input. I keep that calculation fixed. The two models can have different final weights and biases, and the last layer simply multiplies and adds. Call those final layers the readouts, since they read the same intermediate values and turn them into an answer.</p>
+      <p>In the experiment I gave A and B separate starting weights. There is another way to make several models. Start with one pretrained checkpoint, a saved set of weights, and fine-tune several copies with different training settings. In <a href="https://proceedings.mlr.press/v162/wortsman22a.html">Model Soups</a>, Wortsman and colleagues found that averaging selected fine-tuned copies could improve image classification accuracy over the best individual model in their sweep. Once the average is made, there is still just one model to run on each image.</p>
 
-      \[
-        f_A(x)=v_A^\top h(x)+c_A,\qquad
-        f_B(x)=v_B^\top h(x)+c_B.
-      \]
+      <p>A shared starting point gives the slots a shared history. Slot 17 starts with the same weights in each copy, so there is at least a reason to try pairing the two slot 17s. How much they change during fine-tuning is a different question. The soup results tell me this recipe can work in practice. They do not give me a bound for whatever two fine-tuned checkpoints I pick.</p>
 
-      <p>\(v_A\) and \(v_B\) contain the weights for that final sum, and \(c_A\) and \(c_B\) are its biases. I replace the weights by \((1-t)v_A+tv_B\) and the bias by \((1-t)c_A+tc_B\). Every hidden value gets multiplied by the average of two numbers, which distributes into two products. After I add those products and distribute the bias in the same way, the result is</p>
+      <p>There is a simpler case I can prove. Keep the entire hidden calculation fixed and change only the final layer. Suppose one hidden feature returns 4, and the two final layers multiply it by 2 and 6. Averaging those contributions gives 16. Averaging the two weights gives 4, which also gives 16 when I multiply by the fixed feature. This works for every feature because multiplication distributes over addition, and the final bias can be averaged in the same way.</p>
 
-      \[
-        f_{\mathrm{merged}}(x)=(1-t)f_A(x)+tf_B(x).
-      \]
+      <p>For a model with one numerical output and squared error, the following bound holds. The merged loss is at most the weighted mean of the endpoint losses. For my digit classifier, averaging only the last layer under the same condition would give the mean of the <em>raw scores</em>. Turning those scores into probabilities is another operation. The probability ensemble I measured above averages after that step.</p>
 
-      <p>On every input the single merged model gives the weighted average of the two finished predictions. For example, if a hidden unit returns 4 in both copies and its final weights are 2 and 6, its contributions are 8 and 24. Their midpoint is 16, which I can get directly by multiplying 4 by the average weight, 4. The guarantee rests on that common value coming out of the hidden unit. I can get it by sharing the entire feature calculation or by verifying that the two calculations give exactly the same features.</p>
+      <details class="math-note">
+        <summary>The fixed-feature proof for squared error</summary>
+        <figure class="viz">
+          <img class="readout-diagram" src="assets/two_good_models/fixed_readout.svg" width="360" height="172" alt="The same fixed features h of x feed readout A, readout B, and their averaged readout.">
+          <figcaption>Only the final weights and bias change. All three readouts receive the same hidden features \(h(x)\).</figcaption>
+        </figure>
+        <p>Let \(a\) and \(b\) be the two predictions on one input, and \(y\) its target. Keeping the hidden features fixed means the weighted average of the final weights and biases gives the prediction \((1-t)a+tb\). Expanding its squared error gives</p>
 
-      <figure class="viz">
-        <img class="readout-diagram" src="assets/two_good_models/fixed_readout.svg" width="360" height="172" alt="One fixed hidden feature vector h of x feeds readout A, readout B, and their weighted average. The averaged readout gives the weighted average prediction.">
-        <figcaption>All three readouts see the very same \(h(x)\). The weighted average changes only the weights and bias in that last readout.</figcaption>
-      </figure>
+        \[
+          \begin{aligned}
+            ((1-t)a+tb-y)^2
+            &=(1-t)(a-y)^2+t(b-y)^2\\
+            &\quad-t(1-t)(a-b)^2.
+          \end{aligned}
+        \]
 
-      <p>Now measure squared error. For a single input, call the predictions \(a\) and \(b\) and the correct answer \(y\). The merged error before squaring is \((1-t)(a-y)+t(b-y)\), since the two coefficients on \(y\) add to one. Squaring and collecting terms gives</p>
+        <p>To see where the last term comes from, call the two errors \(e_A=a-y\) and \(e_B=b-y\). When I square their weighted average, the coefficients on \(e_A^2\) and \(e_B^2\) are \((1-t)^2\) and \(t^2\). Subtracting that square from the weighted mean of the individual squares leaves \(t(1-t)(e_A^2-2e_Ae_B+e_B^2)\), or \(t(1-t)(a-b)^2\). This quantity is nonnegative, so averaging the identity over inputs gives the bound. A perfect endpoint can still beat the average.</p>
+      </details>
 
-      \[
-        \begin{aligned}
-          ((1-t)a+tb-y)^2
-          &=(1-t)(a-y)^2+t(b-y)^2\\
-          &\quad-t(1-t)(a-b)^2.
-        \end{aligned}
-      \]
+      <h2 id="distance">5. What does distance between two models actually measure?</h2>
 
-      <p>To see the last term, write \(e_A=a-y\) and \(e_B=b-y\). The square on the left has an \(e_A^2\) coefficient of \((1-t)^2\), an \(e_B^2\) coefficient of \(t^2\), and a product term \(2t(1-t)e_Ae_B\). Subtract that square from the weighted mean of the errors squared. The remainder is \(t(1-t)(e_A^2-2e_Ae_B+e_B^2)\), which is \(t(1-t)(a-b)^2\). This is zero when the models agree and positive when they disagree and both have a share in the average.</p>
+      <p>When I say two sets of weights are far apart, I mean I took the difference of each pair of stored numbers, squared those differences, added them, and took the square root. That is Euclidean distance in parameter space, where each coordinate is a stored number. By that measure my original digit reader and its shuffled copy are 24.07 units apart. Their predictions disagree on zero test images. Undoing the shuffle takes the weight distance to zero, while the predictions stay the same.</p>
 
-      \[
-        L_{\mathrm{merged}}\leq(1-t)L_A+tL_B.
-      \]
+      <p>For the two independent networks, matching brings the same weight distance down from 24.30 to 19.39. It leaves their test-label disagreement at 2.06%. That percentage asks how often the two networks pick different digits on this test set. It cannot tell whether they agree on the probability for each digit or what they would do on other inputs. The loss curve asks yet another question: how good are the models I get while walking through the weight lists between the two endpoints?</p>
 
-      <p>I get this bound by averaging the identity over inputs and targets. The amount subtracted on each example is nonnegative because \(0\leq t\leq 1\). So the merged squared loss is at most the weighted mean of the two original losses. If \(y=1\) and my two predictions are 1 and 3, their midpoint predicts 2 and has squared error 1. That beats the mean endpoint error of 2, while the first model still wins with zero. The bound is about squared error and compares against the mean.</p>
+      <p>Even the best ordering can miss other ways to describe the same function. In a one-neuron ReLU network I can multiply the incoming weight by 4 and divide the outgoing weight by 4. For positive \(x\), the two factors cancel. For zero or negative \(x\), both hidden units give zero. So both models return \(\operatorname{ReLU}(x)\). Starting from weights 1 and 1, the averages are \(5/2\) going in and \(5/8\) coming out. On input 1 their product is \(25/16\), though both endpoints answer 1. There is only one neuron, so there is nothing to reorder. The freedom here is in the scale. <a href="https://proceedings.mlr.press/v70/dinh17b.html">Dinh and colleagues</a> use this same rescaling to show how properties of the weights can change while the function stays fixed.</p>
 
-      <h2 id="rescaling">One neuron, nowhere to swap</h2>
-
-      <p>I can avoid the ordering problem entirely and still get a bad average. This time I give each model one hidden ReLU. A has incoming weight 1 and outgoing weight 1. B has incoming weight 4 and outgoing weight \(1/4\), with zero biases in both models.</p>
-
-      \[
-        f_A(x)=\operatorname{ReLU}(x),\qquad
-        f_B(x)=\tfrac14\operatorname{ReLU}(4x)=\operatorname{ReLU}(x).
-      \]
-
-      <p>For positive \(x\), the ReLU in B passes \(4x\) through and the outgoing weight divides it by 4. For zero or negative \(x\), both ReLUs give zero. This works with any positive scaling factor, since multiplying by a positive number preserves which side of zero the input is on. I can multiply on the way in and divide by the same factor on the way out.<sup class="sidenote-number" aria-hidden="true"></sup><span class="sidenote" role="note">Dinh and colleagues use this positive rescaling in their paper on <a href="https://proceedings.mlr.press/v70/dinh17b.html">sharp minima</a> to change how the weights sit around a solution while preserving the function.</span></p>
-
-      \[
-        f_{\mathrm{mid}}(x)=\tfrac58\operatorname{ReLU}(\tfrac52x)
-          =\tfrac{25}{16}\operatorname{ReLU}(x).
-      \]
-
-      <p>The average incoming weight is \((1+4)/2=5/2\), and the average outgoing weight is \((1+1/4)/2=5/8\). The ReLU passes positive scaling through, so those two fractions multiply to \(25/16\). On input 1 the endpoints both return 1 and the midpoint overshoots by \(9/16\). Squaring that difference gives \(81/256\), while both endpoints have zero error.</p>
-
-      <p>There is only one slot, so the best possible permutation leaves the example exactly as it is. I can still fix it by dividing B's incoming weight by 4 and multiplying its outgoing weight by 4 before I average. The first example had a disagreement about where to store a neuron. This one has a disagreement about how much to multiply before and after the same neuron. Matching the slots can only address the first kind.</p>
-
-      <h2 id="real-models">What I would check in a real merge</h2>
-
-      <p>I started with two models that agreed on every input, which felt like more than enough reason to trust their average. Now I want to know how their weights describe the computation. If the models differ by a known reorder, I can undo it and get the original weights back. If all the hidden features really are the same and I average only the last readout, I can prove a squared-loss bound. Those are two different reasons an average can work.</p>
-
-      <p>With separately trained networks, I might have evidence for a useful pairing without an exact correspondence. The authors of <a href="https://arxiv.org/html/2209.04836v6">Git Re-Basin</a> reported low-error straight paths after alignment in experiments on trained networks, including ResNets on CIFAR-10. The paper also gives a case where no neuron ordering makes the straight path low-error. The result I would look for in any new pair is the measured loss along that pair's path.</p>
-
-      <p>The authors of <a href="https://proceedings.mlr.press/v162/wortsman22a.html">Model Soups</a> began from a shared pretrained model and fine-tuned copies with different settings. In their image classification experiments, averaging selected copies' weights could improve on the best individual model in the sweep while still leaving one model to run at inference. A shared start is a useful detail about those experiments. Fine-tuning can still change the features, so the fixed-feature proof needs a separate check.</p>
-
-      <p>When I look back at the four weights I started with, the surprising part is how little I had to change. I moved two neurons, kept every answer, and broke the average. Before I add two weight lists now, I want to know what I am pairing and why those two numbers belong together.</p>
+      <p>I began with two digit readers that gave the same answers and found that I could make their midpoint worse just by choosing how to store one of them. When I look at a new pair now, I want to know how differently the two models behave, which weight slots actually correspond, and what the merged model does on its own. The experiment gives me a different answer to each question.</p>
 
       <section class="further-reading" aria-labelledby="further-reading">
-        <h2 id="further-reading">Further reading</h2>
-        <ul>
-          <li>Ainsworth, Hayase, and Srinivasa. <a href="https://arxiv.org/html/2209.04836v6">Git Re-Basin: Merging Models Modulo Permutation Symmetries</a>. ICLR, 2023.</li>
-          <li>Wortsman and colleagues. <a href="https://proceedings.mlr.press/v162/wortsman22a.html">Model soups: averaging weights of multiple fine-tuned models improves accuracy without increasing inference time</a>. ICML, 2022.</li>
-          <li>Dinh, Pascanu, Bengio, and Bengio. <a href="https://proceedings.mlr.press/v70/dinh17b.html">Sharp Minima Can Generalize For Deep Nets</a>. ICML, 2017.</li>
-        </ul>
-        <p>The figures are drawn from the equations above. The <a href="assets/two_good_models/verify_math.py">verification script</a> checks the identities in float64 with NumPy and uses SciPy for the one-layer matching check.</p>
+        <h2 id="further-reading">Reproducing the experiment</h2>
+        <p>The <a href="assets/two_good_models/mnist_experiment.py">MNIST script</a> uses NumPy and SciPy. It trains with batches of 128, a learning rate of 0.08, and seeds 27 and 28. Seed 29 determines the shuffle. It trains on the training split, matches using weights, and measures loss and accuracy on the same 10,000 test images at each point. The <a href="assets/two_good_models/mnist_curves.csv">measured values</a> and <a href="assets/two_good_models/verify_math.py">small algebra checks</a> are available separately. The two-neuron plots are analytic.</p>
       </section>
     </article>
   </main>
-
   <footer>&copy; 2026 Pratyaksh Patel</footer>
 </body>
 </html>
